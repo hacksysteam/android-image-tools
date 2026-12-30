@@ -1,0 +1,93 @@
+diff --git a/partition_tools/Android.bp b/partition_tools/Android.bp
+index f3be9f1..3f16461 100644
+--- a/partition_tools/Android.bp
++++ b/partition_tools/Android.bp
+@@ -32,7 +32,23 @@ cc_defaults {
+     },
+ }
+ 
+-cc_library_shared {
++cc_defaults {
++    name: "lp_static_defaults",
++    static_executable: true,
++    static_libs: [
++        "libbase",
++        "libcrypto",
++        "libcrypto_utils",
++        "libcutils",
++        "libext4_utils",
++        "liblog",
++        "liblp",
++        "libsparse",
++        "libz",
++    ],
++}
++
++cc_library {
+     name: "liblpdump",
+     defaults: ["lp_defaults"],
+     host_supported: true,
+@@ -93,8 +109,19 @@ cc_binary {
+             srcs: [
+                 "lpdump_host.cc",
+             ],
+-            shared_libs: [
++            static_executable: true,
++            static_libs: [
++                "libbase",
++                "libcrypto",
++                "libcrypto_utils",
++                "libcutils",
++                "libext4_utils",
++                "liblog",
++                "liblp",
+                 "liblpdump",
++                "libprotobuf-cpp-full",
++                "libsparse",
++                "libz",
+             ],
+         },
+     },
+@@ -102,11 +129,9 @@ cc_binary {
+ 
+ cc_binary_host {
+     name: "lpmake",
+-    defaults: ["lp_defaults"],
+-    shared_libs: [
+-        "libbase",
+-        "liblog",
+-        "liblp",
++    defaults: [
++        "lp_defaults",
++        "lp_static_defaults",
+     ],
+     srcs: [
+         "lpmake.cc",
+@@ -175,12 +200,9 @@ cc_binary {
+ 
+ cc_binary_host {
+     name: "lpunpack",
+-    defaults: ["lp_defaults"],
+-    shared_libs: [
+-        "libbase",
+-        "liblog",
+-        "liblp",
+-        "libsparse",
++    defaults: [
++        "lp_defaults",
++        "lp_static_defaults",
+     ],
+     srcs: [
+         "lpunpack.cc",
+diff --git a/verity/fec/Android.bp b/verity/fec/Android.bp
+index ede5fd1..295bc9f 100644
+--- a/verity/fec/Android.bp
++++ b/verity/fec/Android.bp
+@@ -9,6 +9,7 @@ package {
+ 
+ cc_binary_host {
+     name: "fec",
++    static_executable: true,
+ 
+     compile_multilib: "both",
+     multilib: {

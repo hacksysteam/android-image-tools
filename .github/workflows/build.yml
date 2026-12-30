@@ -1,0 +1,216 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check release
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.release.outputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check release version
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-release.sh "${{ inputs.release }}" >> "$GITHUB_OUTPUT"
+
+  android-tools:
+    name: Build Android tools (${{ matrix.arch }})
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - arm64
+          - x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build Android tools
+        run: make build-android ARCH=${{ matrix.arch }}
+
+      - name: Show disk usage
+        if: always()
+        run: |-
+          df -h /
+          cd out/android
+          du -xsh .repo out prebuilts . || true
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-${{ matrix.arch }}
+          path: |-
+            out/android/out/error.log
+            out/android/out/soong.log
+            out/android/out/verbose.log.gz
+
+      - name: Pack Android tools
+        run: |-
+          cd out/tools/${{ matrix.arch }}
+          zip -qr "$GITHUB_WORKSPACE/android-tools.zip" .
+
+      - name: Upload Android tools
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-tools-${{ matrix.arch }}
+          path: android-tools.zip
+          if-no-files-found: error
+
+  linux-tools:
+    name: Build Linux tools (${{ matrix.arch }})
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: x86_64
+            runner: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build Linux tools
+        run: make build-linux ARCH=${{ matrix.arch }} OUTPUT=out/tools
+
+      - name: Pack Linux tools
+        run: |-
+          cd out/tools
+          zip -qr "$GITHUB_WORKSPACE/linux-tools.zip" .
+
+      - name: Upload Linux tools
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-tools-${{ matrix.arch }}
+          path: linux-tools.zip
+          if-no-files-found: error
+
+  smali:
+    name: Build smali
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build smali
+        run: make build-smali OUTPUT=out/tools
+
+      - name: Pack smali
+        run: |-
+          cd out/tools
+          zip -qr "$GITHUB_WORKSPACE/smali.zip" .
+
+      - name: Upload smali
+        uses: actions/upload-artifact@v7
+        with:
+          name: smali
+          path: smali.zip
+          if-no-files-found: error
+
+  test:
+    name: Test and package (${{ matrix.arch }})
+    needs:
+      - android-tools
+      - linux-tools
+      - smali
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: x86_64
+            runner: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download Android tools
+        uses: actions/download-artifact@v8
+        with:
+          name: android-tools-${{ matrix.arch }}
+          path: parts
+
+      - name: Download Linux tools
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-tools-${{ matrix.arch }}
+          path: parts
+
+      - name: Download smali
+        uses: actions/download-artifact@v8
+        with:
+          name: smali
+          path: parts
+
+      - name: Unpack tools
+        run: |-
+          unzip -q parts/android-tools.zip -d tools
+          unzip -q parts/linux-tools.zip -d tools
+          unzip -q parts/smali.zip -d tools
+
+      - name: Test tools
+        run: scripts/test-tools.sh tools
+
+      - name: Pack release archive
+        run: |-
+          cd tools
+          zip -qr "$GITHUB_WORKSPACE/android-image-tools-linux-${{ matrix.arch }}.zip" .
+
+      - name: Upload release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.arch }}
+          path: android-image-tools-linux-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: test
+    if: inputs.release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download release archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: archives
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-release.sh archives

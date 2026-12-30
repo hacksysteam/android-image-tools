@@ -1,0 +1,66 @@
+diff --git a/cmds/idmap2/Android.bp b/cmds/idmap2/Android.bp
+index f6bee52..b416d85 100644
+--- a/cmds/idmap2/Android.bp
++++ b/cmds/idmap2/Android.bp
+@@ -18,7 +18,7 @@ package {
+     // all of the 'license_kinds' from "frameworks_base_license"
+     // to get the below license kinds:
+     //   SPDX-license-identifier-Apache-2.0
+-    default_applicable_licenses: ["frameworks_base_license"],
++    default_applicable_licenses: ["Android-Apache-2.0"],
+ }
+ 
+ cc_defaults {
+diff --git a/libs/androidfw/Android.bp b/libs/androidfw/Android.bp
+index 3dc53c5..b9336d8 100644
+--- a/libs/androidfw/Android.bp
++++ b/libs/androidfw/Android.bp
+@@ -31,12 +31,6 @@ license {
+     ],
+ }
+ 
+-cc_aconfig_library {
+-    name: "backup_flags_cc_lib",
+-    host_supported: true,
+-    aconfig_declarations: "backup_flags",
+-}
+-
+ cc_defaults {
+     name: "libandroidfw_defaults",
+     cpp_std: "gnu++2b",
+@@ -148,11 +142,6 @@ cc_library {
+                 "libz",
+             ],
+         },
+-        host_linux: {
+-            srcs: [
+-                "CursorWindow.cpp",
+-            ],
+-        },
+         windows: {
+             enabled: true,
+         },
+diff --git a/tools/aapt2/Android.bp b/tools/aapt2/Android.bp
+index 43d5b71..ea4be3f 100644
+--- a/tools/aapt2/Android.bp
++++ b/tools/aapt2/Android.bp
+@@ -201,6 +201,7 @@ cc_test_host {
+ // ==========================================================
+ cc_binary_host {
+     name: "aapt2",
++    static_executable: true,
+     srcs: ["Main.cpp"] + toolSources,
+     use_version_lib: true,
+     static_libs: ["libaapt2"],
+diff --git a/tools/aapt2/optimize/MultiApkGenerator.h b/tools/aapt2/optimize/MultiApkGenerator.h
+index 8d8ed65..a765485 100644
+--- a/tools/aapt2/optimize/MultiApkGenerator.h
++++ b/tools/aapt2/optimize/MultiApkGenerator.h
+@@ -42,6 +42,7 @@ struct MultiApkGeneratorOptions {
+  */
+ class MultiApkGenerator {
+  public:
++  virtual ~MultiApkGenerator() = default;
+   MultiApkGenerator(LoadedApk* apk, IAaptContext* context);
+ 
+   /**

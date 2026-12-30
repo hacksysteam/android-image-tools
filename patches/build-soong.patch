@@ -1,0 +1,28 @@
+diff --git a/cc/config/x86_linux_bionic_host.go b/cc/config/x86_linux_bionic_host.go
+index d2f88ef..33163e4 100644
+--- a/cc/config/x86_linux_bionic_host.go
++++ b/cc/config/x86_linux_bionic_host.go
+@@ -36,6 +36,10 @@ var (
+ 		"-fno-short-enums",
+ 		"-funwind-tables",
+ 
++		// The triple names no API level, so clang would emulate thread-local storage. The
++		// emulation calls malloc, and malloc uses thread-local storage itself.
++		"-fno-emulated-tls",
++
+ 		// Tell clang where the gcc toolchain is
+ 		"--gcc-toolchain=${LinuxBionicGccRoot}",
+ 
+diff --git a/cc/stl.go b/cc/stl.go
+index 8c4ef0b..b2533cd 100644
+--- a/cc/stl.go
++++ b/cc/stl.go
+@@ -144,7 +144,7 @@ func (stl *stl) deps(ctx BaseModuleContext, deps Deps) Deps {
+ 		} else {
+ 			deps.StaticLibs = append(deps.StaticLibs, stl.Properties.SelectedStl)
+ 		}
+-		if ctx.Device() && !ctx.useSdk() {
++		if ctx.toolchain().Bionic() && !ctx.useSdk() {
+ 			// __cxa_demangle is not a part of libc++.so on the device since
+ 			// it's large and most processes don't need it. Statically link
+ 			// libc++demangle into every process so that users still have it if

@@ -1,0 +1,24 @@
+diff --git a/dexdump/Android.bp b/dexdump/Android.bp
+index 952bd27..491507d 100644
+--- a/dexdump/Android.bp
++++ b/dexdump/Android.bp
+@@ -51,6 +51,7 @@ art_cc_binary {
+         // Use static libs on host: required for Windows build and
+         // static_sdk_tools build.
+         host: {
++            static_executable: true,
+             stl: "libc++_static",
+             static_libs: [
+                 "libdexfile",
+diff --git a/profman/Android.bp b/profman/Android.bp
+index b3dcb6d..89c087c 100644
+--- a/profman/Android.bp
++++ b/profman/Android.bp
+@@ -145,6 +145,7 @@ art_cc_binary {
+ 
+ art_cc_binary {
+     name: "profmans",
++    static_executable: true,
+     defaults: [
+         "profman-defaults",
+         "libprofile_static_defaults",
